@@ -1,5 +1,5 @@
 <!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Nyn admin</title><link rel="stylesheet" href="style.css?v=3">
+<title>Nyn admin</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"><link rel="stylesheet" href="style.css?v=4">
 <main><h1>Nyn admin</h1>
 <form class="panel" id="login"><input name="username" id="user" autocomplete="username" placeholder="username/repository" required><input name="password" type="password" id="token" autocomplete="current-password" placeholder="Fine-grained token" required><div class="row"><button class="main" id="connect">Log in</button></div></form>
 <div id="admin" hidden>
@@ -11,14 +11,14 @@
 <nav><button data-tab="add" class="on">Add new</button><button data-tab="prev">Previous</button></nav>
 <div id="tabAdd"><div class="panel"><b id="formtitle">Add question</b><input id="q" placeholder="Question">Type<select id="type"></select>
 <div class="row" id="tools"><button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="underline"><u>U</u></button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-c="justifyFull">Justify</button><select id="size"><option value="3">Normal</option><option value="2">Small</option><option value="5">Large</option><option value="6">Huge</option></select></div>
-<div class="ed ans" id="a" contenteditable></div>
+<div class="row" id="eq"></div><div class="ed ans" id="a" contenteditable></div><div class="meta">Preview</div><div class="ans" id="preview"></div>
 <label><input type="checkbox" id="super"> Super question (pictures)</label>
 <div id="pic" hidden><input type="file" id="file" accept="image/*"><div class="meta">Picture goes where your cursor is. Tap a picture to resize it.</div></div>
 <label><input type="checkbox" id="less"> Show less to viewers</label>
 Folder<select id="qf"></select><div class="row"><button class="main" id="save">Save question</button><button id="cancel">Clear</button></div></div>
 <div class="panel"><b>Bulk add (into the open folder)</b><textarea id="bulk" rows="8" placeholder="// question 1&#10;answer&#10;// question 2&#10;answer"></textarea><button class="main" id="addbulk">Add all</button></div>
 </div><div id="list" hidden></div></div></main>
-<script src="common.js?v=3"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script><script src="common.js?v=4"></script>
 <script>
 let cfg={},sha=null,cur='y1',editing=null,busy=false,range=null;
 try{cfg=JSON.parse(localStorage.nynCfg||'{}')}catch(e){}
@@ -55,13 +55,19 @@ function draw(){
  const keep=editing?$('#qf').value:cur;$('#qf').innerHTML=options();$('#qf').value=keep;
  $('#stitle').value=D.title||'Physics notes';
  $('#list').innerHTML=sorted(D.items.filter(i=>tree(cur).includes(i.f))).map(i=>`<article><h3>${esc(i.q)}</h3><div class="ans less">${clean(i.a)}</div><div class="meta"><span class="chip">${esc(i.type||'Normal')}</span> Added ${when(i.created)}${i.edited?', edited '+when(i.edited):''}</div><div class="row"><button data-edit="${i.id}">Edit / move</button><button data-del="${i.id}">Delete</button></div></article>`).join('')}
-function tab(n){$('#tabAdd').hidden=n!=='add';$('#list').hidden=n!=='prev';document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab===n?'on':'')}
+function tab(n){if(n==='prev')math($('#list'));$('#tabAdd').hidden=n!=='add';$('#list').hidden=n!=='prev';document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab===n?'on':'')}
+const EQ={'Equation':'$$  $$','Fraction':'\\frac{a}{b}','Root':'\\sqrt{x}','Power':'^{2}','Sub':'_{1}','Integral':'\\int_{a}^{b}','Sum':'\\sum_{i=1}^{n}','Vector':'\\vec{E}','π':'\\pi','λ':'\\lambda','θ':'\\theta','ε₀':'\\epsilon_0'};
+$('#eq').innerHTML=Object.keys(EQ).map(k=>`<button data-eq="${k}">${k}</button>`).join('');
+const preview=()=>{$('#preview').innerHTML=rich($('#a').innerHTML);math($('#preview'))};
+$('#eq').onmousedown=e=>e.preventDefault();
+$('#eq').onclick=e=>{const k=e.target.dataset.eq;if(k){restore();document.execCommand('insertText',false,EQ[k]);preview()}};
+$('#a').oninput=preview;
 $('#type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
-function reset(){editing=null;range=null;$('#q').value='';$('#a').innerHTML='';$('#super').checked=$('#less').checked=false;$('#pic').hidden=true;$('#formtitle').textContent='Add question';$('#qf').value=cur}
+function reset(){editing=null;range=null;$('#q').value='';$('#a').innerHTML='';$('#preview').innerHTML='';$('#super').checked=$('#less').checked=false;$('#pic').hidden=true;$('#formtitle').textContent='Add question';$('#qf').value=cur}
 document.addEventListener('click',e=>{const d=(e.target.closest('button')||{}).dataset||{};
  if(d.tab)tab(d.tab);
  if(d.go){cur=d.go;if(!editing)$('#qf').value=cur;draw()}
- if(d.edit){const i=D.items.find(x=>x.id===d.edit);editing=i.id;tab('add');$('#type').value=i.type||'Normal';range=null;$('#q').value=i.q;$('#a').innerHTML=clean(i.a);$('#less').checked=i.less;$('#super').checked=i.sup;$('#pic').hidden=!i.sup;$('#qf').value=i.f;$('#formtitle').textContent='Edit question';$('#q').scrollIntoView()}
+ if(d.edit){const i=D.items.find(x=>x.id===d.edit);editing=i.id;tab('add');$('#type').value=i.type||'Normal';range=null;$('#q').value=i.q;$('#a').innerHTML=clean(i.a);preview();$('#less').checked=i.less;$('#super').checked=i.sup;$('#pic').hidden=!i.sup;$('#qf').value=i.f;$('#formtitle').textContent='Edit question';$('#q').scrollIntoView()}
  if(d.del&&confirm('Delete this question?'))commit(()=>D.items=D.items.filter(i=>i.id!==d.del));
  if(d.c){$('#a').focus();document.execCommand(d.c)}});
 $('#tools').onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()};
