@@ -23,3 +23,13 @@ const m=document.createElement('button');m.type='button';m.className='mode';m.se
 const mode=v=>{r.dataset.mode=v;m.textContent=v==='dark'?'☀':'🌙'};
 m.onclick=()=>{const v=r.dataset.mode==='dark'?'light':'dark';mode(v);put('mode',v)};box.append(m);$('main').prepend(box);
 r.dataset.theme=get('hue')||'rose';mode(get('mode')||'light')})();
+
+const math=el=>{if(window.renderMathInElement)renderMathInElement(el,{throwOnError:false,delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}]})};
+/* "/* link" = PDF, "/# link" = normal link */
+function rich(html,full){return clean(html).replace(/\/([*#])(?:\s|&nbsp;)*(?:<a [^>]*>)?(https?:\/\/[^\s<"']+)(?:<\/a>)?/g,(m,kind,url)=>{
+ const link=t=>`<a class="tab" href="${url}" target="_blank" rel="noopener">${t}</a>`;
+ if(kind==='#')return link('Open link');
+ const id=/drive\.google\.com/.test(url)&&(url.match(/\/d\/([\w-]+)/)||url.match(/[?&;]id=([\w-]+)/));
+ if(!id)return link('Open PDF');
+ if(!full)return '<span class="chip">PDF · tap to view</span>';
+ return `<iframe class="pdf" src="https://drive.google.com/file/d/${id[1]}/preview" allowfullscreen></iframe>${link('Open in Drive')}`})}
