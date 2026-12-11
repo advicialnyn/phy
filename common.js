@@ -15,18 +15,11 @@ d.querySelectorAll('script,style,iframe,object,embed,form,link,meta').forEach(e=
 d.querySelectorAll('*').forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name)||/javascript:/i.test(a.value))e.removeAttribute(a.name)}));
 d.querySelectorAll('img').forEach(i=>i.setAttribute('loading','lazy'));return d.body.innerHTML}
 
-/* color themes */
-(()=>{const T={blue:'#2a56d8',green:'#137a4b',rose:'#c02660',violet:'#6d3fd1',night:'#0f1624'};
-const box=document.createElement('div');box.className='dots';
-const set=n=>{document.documentElement.dataset.theme=n;[...box.children].forEach(b=>b.setAttribute('aria-pressed',b.title===n))};
-for(const [n,c] of Object.entries(T)){const b=document.createElement('button');b.type='button';b.title=n;b.setAttribute('aria-label',n+' color');b.style.background=c;
-b.onclick=()=>{set(n);try{localStorage.theme=n}catch(e){}};box.append(b)}
-$('main').prepend(box);
-let saved;try{saved=localStorage.theme}catch(e){}
-set(T[saved]?saved:matchMedia('(prefers-color-scheme:dark)').matches?'night':'blue')})();
-
-/* search box (viewer page only) */
-if($('#app')){const s=document.createElement('input');s.id='search';s.type='search';s.placeholder='খুঁজুন…';
-$('#app').before(s);
-s.oninput=()=>{const t=s.value.trim().toLowerCase();document.querySelectorAll('#app article,#app .folder').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(t))};
-addEventListener('hashchange',()=>s.value='')}
+const TYPES=['Definition','Short question','Normal','Topical','Broad question'];
+(()=>{const T={rose:'#c02660',blue:'#2a56d8',green:'#137a4b',violet:'#6d3fd1'},r=document.documentElement,box=document.createElement('div');box.className='dots';
+const get=k=>{try{return localStorage[k]}catch(e){}},put=(k,v)=>{try{localStorage[k]=v}catch(e){}};
+for(const n in T){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',n);b.style.background=T[n];b.onclick=()=>{r.dataset.theme=n;put('hue',n)};box.append(b)}
+const m=document.createElement('button');m.type='button';m.className='mode';m.setAttribute('aria-label','Light or dark');
+const mode=v=>{r.dataset.mode=v;m.textContent=v==='dark'?'☀':'🌙'};
+m.onclick=()=>{const v=r.dataset.mode==='dark'?'light':'dark';mode(v);put('mode',v)};box.append(m);$('main').prepend(box);
+r.dataset.theme=get('hue')||'rose';mode(get('mode')||'light')})();
