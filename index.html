@@ -6,8 +6,9 @@
 let view='list';try{view=localStorage.view||'list'}catch(e){}
 const path=i=>[YEARS[yearOf(i.f)],...trail(i.f).map(f=>f.name)];
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-function card(i,full){const p=path(i);return `<article ${full?'':`data-id="${i.id}"`}><h3>${esc(i.q)}</h3><div class="ans ${i.less&&!full?'less':''}">${rich(i.a,full)}</div>${i.less&&!full?'<a>See more</a>':''}
-<div class="meta">${i.type?`<span class="chip">${esc(i.type)}</span>`:''} ${full?`<br>Added: ${when(i.created)}${i.edited?'<br>Edited: '+when(i.edited):''}<br>📁 ${esc(p.join(' / '))}`:`${day(i.created)} · 📁 ${p.length>1?'…/':''}${esc(p.at(-1))}`}</div></article>`}
+const picks={};
+function card(i,full,n){const p=path(i);return `<article ${full?'':`data-id="${i.id}"`}><h3>${esc(i.q)}</h3><div class="ans ${i.less&&!full?'less':''}">${rich(i.a,full)}</div>${i.less&&!full?'<a>See more</a>':''}
+<div class="meta">${n?`<b>${String(n).padStart(2,'0')}</b> `:''}${i.type?`<span class="chip">${esc(i.type)}</span>`:''} ${full?`<br>Added: ${when(i.created)}${i.edited?'<br>Edited: '+when(i.edited):''}<br>📁 ${esc(p.join(' / '))}`:`${day(i.created)} · 📁 ${p.length>1?'…/':''}${esc(p.at(-1))}`}</div></article>`}
 const folderCard=f=>`<a class="folder" href="#f/${f.id}">📁 ${esc(f.name)}${f.label?`<span class="label">${esc(f.label)}</span>`:''}</a>`;
 function render(){
  const [type='y1',id,mode]=location.hash.slice(1).split('/');
@@ -23,11 +24,16 @@ function render(){
   if(y){h+=D.folders.filter(f=>f.trend).map(f=>`<a class="trend" href="#f/${f.id}"><small>🔥 Trending now</small><br>${esc(f.name)}${f.why?`<em>${esc(f.why)}</em>`:''}</a>`).join('');folders=kids(y);items=D.items.filter(i=>i.f===y)}
   else items=D.items}
  if(folders.length)h+=`<div class="row"><button data-act="view" aria-label="List or grid">${view==='grid'?'☰':'▦'}</button></div><div class="folders ${view}">${folders.map(folderCard).join('')}</div>`;
- h+=sorted(items).map(i=>card(i)).join('')||(folders.length?'':'<p>Nothing here yet.</p>');
+ if(type==='f'){const have=(D.types||TYPES).filter(t=>items.some(i=>i.type===t)),key=location.hash;
+  if(have.length){const p=have.includes(picks[key])?picks[key]:'';
+   h+='<nav>'+['',...have].map(t=>`<button data-act="type" data-t="${esc(t)}" class="${t===p?'on':''}">${esc(t||'All')}</button>`).join('')+'</nav>';
+   if(p)items=items.filter(i=>i.type===p)}}
+ h+=sorted(items).map((i,n)=>card(i,false,n+1)).join('')||(folders.length?'':'<p>Nothing here yet.</p>');
  $('#app').innerHTML=h;math($('#app'));scrollTo(0,0)}
 $('#app').onclick=async e=>{if(e.target.closest('a[href]'))return;const b=e.target.closest('[data-act]');
  if(!b){const a=e.target.closest('article[data-id]');if(a)location.hash='q/'+a.dataset.id;return}
  const act=b.dataset.act;
+ if(act==='type'){const y=scrollY;picks[location.hash]=b.dataset.t;render();scrollTo(0,y);return}
  if(act==='view'){view=view==='grid'?'list':'grid';try{localStorage.view=view}catch(e){}render();return}
  if(act==='share'&&navigator.share){navigator.share({url:location.href}).catch(()=>{});return}
  const i=D.items.find(x=>x.id===location.hash.split('/')[1]),d=document.createElement('div');if(i)d.innerHTML=clean(i.a).replace(/<br>|<\/div>|<\/p>/g,'$&\n');
