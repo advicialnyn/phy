@@ -1,19 +1,19 @@
 <!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Physics notes</title><link rel="stylesheet" href="style.css?v=3">
+<title>Physics notes</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"><link rel="stylesheet" href="style.css?v=4">
 <main><h1><a class="brand" href="#y1"><i>⚛</i><span id="title">Physics notes</span></a></h1><input id="search" type="search" placeholder="খুঁজুন…"><div id="app">Loading…</div></main>
-<script src="common.js?v=3"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script><script src="common.js?v=4"></script>
 <script>
 let view='list';try{view=localStorage.view||'list'}catch(e){}
 const path=i=>[YEARS[yearOf(i.f)],...trail(i.f).map(f=>f.name)];
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-function card(i,full){const p=path(i);return `<article ${full?'':`data-id="${i.id}"`}><h3>${esc(i.q)}</h3><div class="ans ${i.less&&!full?'less':''}">${clean(i.a)}</div>${i.less&&!full?'<a>See more</a>':''}
+function card(i,full){const p=path(i);return `<article ${full?'':`data-id="${i.id}"`}><h3>${esc(i.q)}</h3><div class="ans ${i.less&&!full?'less':''}">${rich(i.a,full)}</div>${i.less&&!full?'<a>See more</a>':''}
 <div class="meta"><span class="chip">${esc(i.type||'Normal')}</span> ${full?`<br>Added: ${when(i.created)}${i.edited?'<br>Edited: '+when(i.edited):''}<br>📁 ${esc(p.join(' / '))}`:`${day(i.created)} · 📁 ${p.length>1?'…/':''}${esc(p.at(-1))}`}</div></article>`}
 const folderCard=f=>`<a class="folder" href="#f/${f.id}">📁 ${esc(f.name)}${f.label?`<span class="label">${esc(f.label)}</span>`:''}</a>`;
 function render(){
  const [type='y1',id,mode]=location.hash.slice(1).split('/');
  let h='',folders=[],items=[];$('#search').value='';$('#search').hidden=type==='q';
  if(type==='q'){const i=D.items.find(x=>x.id===id);
-  $('#app').innerHTML=i?`<div class="row"><a class="tab" href="#${folder(i.f)?'f/'+i.f:i.f}" aria-label="Back">←</a><button data-act="copy" aria-label="Copy">📋</button><button data-act="share" aria-label="Share">🔗</button></div>`+card(i,true):'<p>Not found.</p>';scrollTo(0,0);return}
+  $('#app').innerHTML=i?`<div class="row"><a class="tab" href="#${folder(i.f)?'f/'+i.f:i.f}" >Back</a><button data-act="copy" >Copy</button><button data-act="share" >Share</button></div>`+card(i,true):'<p>Not found.</p>';math($('#app'));scrollTo(0,0);return}
  if(type==='f'&&folder(id)){const f=folder(id),y=yearOf(id);
   h+=`<div class="row"><a href="#${y}">${YEARS[y]}</a>${trail(id).map(x=>`/ <a href="#f/${x.id}">${esc(x.name)}</a>`).join('')}</div>
   <nav><a class="tab ${mode?'':'on'}" href="#f/${id}">Folder</a><a class="tab ${mode?'on':''}" href="#f/${id}/all">All in ${esc(f.name)}</a></nav>`;
@@ -24,13 +24,14 @@ function render(){
   else items=D.items}
  if(folders.length)h+=`<div class="row"><button data-act="view" aria-label="List or grid">${view==='grid'?'☰':'▦'}</button></div><div class="folders ${view}">${folders.map(folderCard).join('')}</div>`;
  h+=sorted(items).map(i=>card(i)).join('')||(folders.length?'':'<p>Nothing here yet.</p>');
- $('#app').innerHTML=h;scrollTo(0,0)}
-$('#app').onclick=async e=>{const b=e.target.closest('[data-act]');
+ $('#app').innerHTML=h;math($('#app'));scrollTo(0,0)}
+$('#app').onclick=async e=>{if(e.target.closest('a[href]'))return;const b=e.target.closest('[data-act]');
  if(!b){const a=e.target.closest('article[data-id]');if(a)location.hash='q/'+a.dataset.id;return}
  const act=b.dataset.act;
  if(act==='view'){view=view==='grid'?'list':'grid';try{localStorage.view=view}catch(e){}render();return}
  if(act==='share'&&navigator.share){navigator.share({url:location.href}).catch(()=>{});return}
- await navigator.clipboard.writeText(act==='share'?location.href:$('#app h3').innerText+'\n'+$('#app .ans').innerText);b.textContent='✓'};
+ const i=D.items.find(x=>x.id===location.hash.split('/')[1]),d=document.createElement('div');if(i)d.innerHTML=clean(i.a).replace(/<br>|<\/div>|<\/p>/g,'$&\n');
+ await navigator.clipboard.writeText(act==='share'?location.href:i.q+'\n'+d.textContent);b.textContent=act==='share'?'Link copied':'Copied'};
 $('#search').oninput=e=>{const t=e.target.value.trim().toLowerCase();document.querySelectorAll('#app article,#app .folder').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(t))};
 async function get(){const owner=location.hostname.split('.')[0],repo=location.pathname.split('/').filter(Boolean).find(x=>!x.includes('.'))||owner+'.github.io';
  try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/data.json`,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return await r.json()}catch(e){}
