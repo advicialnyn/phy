@@ -1,42 +1,39 @@
 <!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Physics notes</title><link rel="stylesheet" href="style.css">
-<main><h1><a href="#y1">Physics notes</a></h1><div id="app">Loading…</div></main>
-<script src="common.js"></script>
+<title>Physics notes</title><link rel="stylesheet" href="style.css?v=3">
+<main><h1><a class="brand" href="#y1"><i>⚛</i><span id="title">Physics notes</span></a></h1><input id="search" type="search" placeholder="খুঁজুন…"><div id="app">Loading…</div></main>
+<script src="common.js?v=3"></script>
 <script>
-const card=i=>`<article id="${i.id}"><h3>${esc(i.q)}</h3><div class="ans ${i.less?'less':''}">${clean(i.a)}</div>
-${i.less?'<button data-act="more">See more</button>':''}
-<div class="meta">${esc(trail(i.f).map(f=>f.name).join(' / '))}<br>Added ${when(i.created)}${i.edited?', edited '+when(i.edited):''}</div>
-<div class="row"><button data-act="copy">Copy</button><button data-act="share" data-h="#q/${i.id}">Share</button></div></article>`;
-const folderCard=f=>`<a class="folder" style="--c:${esc(f.color)}" href="#f/${f.id}">📁 ${esc(f.name)}${f.label?`<span class="label">${esc(f.label)}</span>`:''}</a>`;
+let view='list';try{view=localStorage.view||'list'}catch(e){}
+const path=i=>[YEARS[yearOf(i.f)],...trail(i.f).map(f=>f.name)];
+const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+function card(i,full){const p=path(i);return `<article ${full?'':`data-id="${i.id}"`}><h3>${esc(i.q)}</h3><div class="ans ${i.less&&!full?'less':''}">${clean(i.a)}</div>${i.less&&!full?'<a>See more</a>':''}
+<div class="meta"><span class="chip">${esc(i.type||'Normal')}</span> ${full?`<br>Added: ${when(i.created)}${i.edited?'<br>Edited: '+when(i.edited):''}<br>📁 ${esc(p.join(' / '))}`:`${day(i.created)} · 📁 ${p.length>1?'…/':''}${esc(p.at(-1))}`}</div></article>`}
+const folderCard=f=>`<a class="folder" href="#f/${f.id}">📁 ${esc(f.name)}${f.label?`<span class="label">${esc(f.label)}</span>`:''}</a>`;
 function render(){
  const [type='y1',id,mode]=location.hash.slice(1).split('/');
- const year=YEARS[type]?type:type==='f'?yearOf(id):'';
- let h='<nav>'+Object.entries(YEARS).map(([k,v])=>`<a class="tab ${k===year?'on':''}" href="#${k}">${v}</a>`).join('')+`<a class="tab ${type==='all'?'on':''}" href="#all">Entirely</a></nav>`;
- let folders=[],items=[];
- if(type==='all'){h+='<h1>Everything, A to Z</h1>';items=D.items}
- else if(type==='q'){items=D.items.filter(i=>i.id===id)}
- else if(type==='f'&&folder(id)){const f=folder(id);
-  h+=`<div class="row"><a href="#${year}">${YEARS[year]}</a>${trail(id).map(x=>`/ <a href="#f/${x.id}">${esc(x.name)}</a>`).join('')}</div>
+ let h='',folders=[],items=[];$('#search').value='';$('#search').hidden=type==='q';
+ if(type==='q'){const i=D.items.find(x=>x.id===id);
+  $('#app').innerHTML=i?`<div class="row"><a class="tab" href="#${folder(i.f)?'f/'+i.f:i.f}" aria-label="Back">←</a><button data-act="copy" aria-label="Copy">📋</button><button data-act="share" aria-label="Share">🔗</button></div>`+card(i,true):'<p>Not found.</p>';scrollTo(0,0);return}
+ if(type==='f'&&folder(id)){const f=folder(id),y=yearOf(id);
+  h+=`<div class="row"><a href="#${y}">${YEARS[y]}</a>${trail(id).map(x=>`/ <a href="#f/${x.id}">${esc(x.name)}</a>`).join('')}</div>
   <nav><a class="tab ${mode?'':'on'}" href="#f/${id}">Folder</a><a class="tab ${mode?'on':''}" href="#f/${id}/all">All in ${esc(f.name)}</a></nav>`;
-  if(mode){const t=tree(id);items=D.items.filter(i=>t.includes(i.f))}
-  else{folders=kids(id);items=D.items.filter(i=>i.f===id)}}
- else{h+=D.folders.filter(f=>f.trend).map(f=>`<a class="trend" href="#f/${f.id}"><small>🔥 Trending now</small>${esc(f.name)}</a>`).join('');
-  folders=kids(year||'y1');items=D.items.filter(i=>i.f===(year||'y1'))}
- h+=`<div class="row"><button data-act="pdf">Download PDF</button><button data-act="copyall">Copy all</button><button data-act="share" data-h="${location.hash}">Share page</button></div>`;
- if(folders.length)h+=`<div class="folders">${folders.map(folderCard).join('')}</div>`;
- h+=sorted(items).map(card).join('')||(folders.length?'':'<p>Nothing here yet.</p>');
+  if(mode){const t=tree(id);items=D.items.filter(i=>t.includes(i.f))}else{folders=kids(id);items=D.items.filter(i=>i.f===id)}}
+ else{const y=YEARS[type]?type:type==='all'?'':'y1';
+  h+='<nav>'+Object.entries(YEARS).map(([k,v])=>`<a class="tab ${k===y?'on':''}" href="#${k}">${v}</a>`).join('')+`<a class="tab ${y?'':'on'}" href="#all">Entirely</a></nav>`;
+  if(y){h+=D.folders.filter(f=>f.trend).map(f=>`<a class="trend" href="#f/${f.id}"><small>🔥 Trending now</small><br>${esc(f.name)}${f.why?`<em>${esc(f.why)}</em>`:''}</a>`).join('');folders=kids(y);items=D.items.filter(i=>i.f===y)}
+  else items=D.items}
+ if(folders.length)h+=`<div class="row"><button data-act="view" aria-label="List or grid">${view==='grid'?'☰':'▦'}</button></div><div class="folders ${view}">${folders.map(folderCard).join('')}</div>`;
+ h+=sorted(items).map(i=>card(i)).join('')||(folders.length?'':'<p>Nothing here yet.</p>');
  $('#app').innerHTML=h;scrollTo(0,0)}
-const text=a=>a.querySelector('h3').innerText+'\n'+a.querySelector('.ans').innerText;
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;
- const act=b.dataset.act,a=b.closest('article');
- if(act==='more'){const less=a.querySelector('.ans').classList.toggle('less');b.textContent=less?'See more':'See less'}
- if(act==='pdf')print();
- if(act==='copy'||act==='copyall'){const list=act==='copy'?[a]:[...document.querySelectorAll('article')];
-  list.forEach(x=>x.style.contentVisibility='visible');
-  const open=[...document.querySelectorAll('.less')];open.forEach(x=>x.classList.remove('less'));
-  const t=list.map(text).join('\n\n');open.forEach(x=>x.classList.add('less'));
-  await navigator.clipboard.writeText(t);b.textContent='Copied'}
- if(act==='share'){const url=location.href.split('#')[0]+b.dataset.h;
-  if(navigator.share)navigator.share({url}).catch(()=>{});else{await navigator.clipboard.writeText(url);b.textContent='Link copied'}}});
-fetch('data.json?'+Date.now()).then(r=>r.ok?r.json():r.status===404?D:Promise.reject()).then(d=>{D=d;render();onhashchange=render}).catch(()=>$('#app').textContent='Could not load. Check your internet and refresh.');
+$('#app').onclick=async e=>{const b=e.target.closest('[data-act]');
+ if(!b){const a=e.target.closest('article[data-id]');if(a)location.hash='q/'+a.dataset.id;return}
+ const act=b.dataset.act;
+ if(act==='view'){view=view==='grid'?'list':'grid';try{localStorage.view=view}catch(e){}render();return}
+ if(act==='share'&&navigator.share){navigator.share({url:location.href}).catch(()=>{});return}
+ await navigator.clipboard.writeText(act==='share'?location.href:$('#app h3').innerText+'\n'+$('#app .ans').innerText);b.textContent='✓'};
+$('#search').oninput=e=>{const t=e.target.value.trim().toLowerCase();document.querySelectorAll('#app article,#app .folder').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(t))};
+async function get(){const owner=location.hostname.split('.')[0],repo=location.pathname.split('/').filter(Boolean).find(x=>!x.includes('.'))||owner+'.github.io';
+ try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/data.json`,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return await r.json()}catch(e){}
+ const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(r.status===404)return D;if(!r.ok)throw 0;return r.json()}
+get().then(d=>{D=d;if(d.title)document.title=$('#title').textContent=d.title;render();onhashchange=render}).catch(()=>$('#app').textContent='Could not load. Check your internet and refresh.');
 </script></html>
