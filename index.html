@@ -1,0 +1,42 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Physics notes</title><link rel="stylesheet" href="style.css">
+<main><h1><a href="#y1">Physics notes</a></h1><div id="app">Loading…</div></main>
+<script src="common.js"></script>
+<script>
+const card=i=>`<article id="${i.id}"><h3>${esc(i.q)}</h3><div class="ans ${i.less?'less':''}">${clean(i.a)}</div>
+${i.less?'<button data-act="more">See more</button>':''}
+<div class="meta">${esc(trail(i.f).map(f=>f.name).join(' / '))}<br>Added ${when(i.created)}${i.edited?', edited '+when(i.edited):''}</div>
+<div class="row"><button data-act="copy">Copy</button><button data-act="share" data-h="#q/${i.id}">Share</button></div></article>`;
+const folderCard=f=>`<a class="folder" style="--c:${esc(f.color)}" href="#f/${f.id}">📁 ${esc(f.name)}${f.label?`<span class="label">${esc(f.label)}</span>`:''}</a>`;
+function render(){
+ const [type='y1',id,mode]=location.hash.slice(1).split('/');
+ const year=YEARS[type]?type:type==='f'?yearOf(id):'';
+ let h='<nav>'+Object.entries(YEARS).map(([k,v])=>`<a class="tab ${k===year?'on':''}" href="#${k}">${v}</a>`).join('')+`<a class="tab ${type==='all'?'on':''}" href="#all">Entirely</a></nav>`;
+ let folders=[],items=[];
+ if(type==='all'){h+='<h1>Everything, A to Z</h1>';items=D.items}
+ else if(type==='q'){items=D.items.filter(i=>i.id===id)}
+ else if(type==='f'&&folder(id)){const f=folder(id);
+  h+=`<div class="row"><a href="#${year}">${YEARS[year]}</a>${trail(id).map(x=>`/ <a href="#f/${x.id}">${esc(x.name)}</a>`).join('')}</div>
+  <nav><a class="tab ${mode?'':'on'}" href="#f/${id}">Folder</a><a class="tab ${mode?'on':''}" href="#f/${id}/all">All in ${esc(f.name)}</a></nav>`;
+  if(mode){const t=tree(id);items=D.items.filter(i=>t.includes(i.f))}
+  else{folders=kids(id);items=D.items.filter(i=>i.f===id)}}
+ else{h+=D.folders.filter(f=>f.trend).map(f=>`<a class="trend" href="#f/${f.id}"><small>🔥 Trending now</small>${esc(f.name)}</a>`).join('');
+  folders=kids(year||'y1');items=D.items.filter(i=>i.f===(year||'y1'))}
+ h+=`<div class="row"><button data-act="pdf">Download PDF</button><button data-act="copyall">Copy all</button><button data-act="share" data-h="${location.hash}">Share page</button></div>`;
+ if(folders.length)h+=`<div class="folders">${folders.map(folderCard).join('')}</div>`;
+ h+=sorted(items).map(card).join('')||(folders.length?'':'<p>Nothing here yet.</p>');
+ $('#app').innerHTML=h;scrollTo(0,0)}
+const text=a=>a.querySelector('h3').innerText+'\n'+a.querySelector('.ans').innerText;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;
+ const act=b.dataset.act,a=b.closest('article');
+ if(act==='more'){const less=a.querySelector('.ans').classList.toggle('less');b.textContent=less?'See more':'See less'}
+ if(act==='pdf')print();
+ if(act==='copy'||act==='copyall'){const list=act==='copy'?[a]:[...document.querySelectorAll('article')];
+  list.forEach(x=>x.style.contentVisibility='visible');
+  const open=[...document.querySelectorAll('.less')];open.forEach(x=>x.classList.remove('less'));
+  const t=list.map(text).join('\n\n');open.forEach(x=>x.classList.add('less'));
+  await navigator.clipboard.writeText(t);b.textContent='Copied'}
+ if(act==='share'){const url=location.href.split('#')[0]+b.dataset.h;
+  if(navigator.share)navigator.share({url}).catch(()=>{});else{await navigator.clipboard.writeText(url);b.textContent='Link copied'}}});
+fetch('data.json?'+Date.now()).then(r=>r.ok?r.json():r.status===404?D:Promise.reject()).then(d=>{D=d;render();onhashchange=render}).catch(()=>$('#app').textContent='Could not load. Check your internet and refresh.');
+</script></html>

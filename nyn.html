@@ -1,0 +1,90 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Nyn admin</title><link rel="stylesheet" href="style.css">
+<main><h1>Nyn admin</h1>
+<div class="panel" id="login"><input id="owner" placeholder="GitHub username"><input id="repo" placeholder="Repository name"><input id="token" type="password" placeholder="Fine-grained token"><div class="row"><button class="main" id="connect">Connect</button></div></div>
+<div id="admin" hidden>
+<div class="panel"><div id="usage"></div><progress id="bar" max="100"></progress><button id="logout">Forget token</button></div>
+<nav id="years"></nav><div class="row" id="crumbs"></div><div class="folders" id="folders"></div>
+<button id="newf">+ New folder here</button>
+<div class="panel" id="fedit" hidden><b>This folder</b><input id="fname"><input id="flabel" placeholder="Label"><div class="row">Color <input type="color" id="fcolor"><label><input type="checkbox" id="ftrend"> Trending</label></div>Move into<select id="fmove"></select><div class="row"><button class="main" id="fsave">Save folder</button><button id="fdel">Delete folder</button></div></div>
+<div class="panel"><b id="formtitle">Add question</b><input id="q" placeholder="Question">
+<div class="row" id="tools"><button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="underline"><u>U</u></button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-c="justifyFull">Justify</button><select id="size"><option value="3">Normal</option><option value="2">Small</option><option value="5">Large</option><option value="6">Huge</option></select></div>
+<div class="ed ans" id="a" contenteditable></div>
+<label><input type="checkbox" id="super"> Super question (pictures)</label>
+<div id="pic" hidden><input type="file" id="file" accept="image/*"><div class="meta">Picture goes where your cursor is. Tap a picture to resize it.</div></div>
+<label><input type="checkbox" id="less"> Show less to viewers</label>
+Folder<select id="qf"></select><div class="row"><button class="main" id="save">Save question</button><button id="cancel">Clear</button></div></div>
+<div class="panel"><b>Bulk add (into the open folder)</b><textarea id="bulk" rows="8" placeholder="// question 1&#10;answer&#10;// question 2&#10;answer"></textarea><button class="main" id="addbulk">Add all</button></div>
+<div id="list"></div></div></main>
+<script src="common.js"></script>
+<script>
+let cfg={},sha=null,cur='y1',editing=null,busy=false,range=null;
+try{cfg=JSON.parse(localStorage.nynCfg||'{}')}catch(e){}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function api(path,opt={},accept='application/vnd.github.object+json'){
+ return fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}${path}`,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+cfg.token,Accept:accept}})}
+const b64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)};
+async function load(){
+ const repo=await api('');if(!repo.ok)throw Error('Cannot open repo. Check name and token.');
+ const kb=(await repo.json()).size,pct=kb/1048576*100;
+ $('#usage').textContent=`Repo storage: ${(kb/1024).toFixed(2)} MB of 1 GB (${pct.toFixed(2)}%)`;$('#bar').value=pct;
+ const r=await api('/contents/data.json');
+ if(r.status===404){sha=null;return}
+ if(!r.ok)throw Error('Could not read data.json');
+ sha=(await r.json()).sha;
+ const raw=await api('/contents/data.json',{},'application/vnd.github.raw+json');
+ if(!raw.ok)throw Error('Could not read data.json');D=await raw.json()}
+async function commit(change){
+ if(busy)return alert('Still saving, wait a moment.');busy=true;
+ const backup=JSON.stringify(D);let ok=false;
+ try{change();document.title='Saving…';
+  const r=await api('/contents/data.json',{method:'PUT',body:JSON.stringify({message:'update notes',content:b64(new TextEncoder().encode(JSON.stringify(D))),...(sha&&{sha})})});
+  if(!r.ok)throw Error((await r.json()).message);
+  sha=(await r.json()).content.sha;ok=true}
+ catch(e){D=JSON.parse(backup);alert('Not saved: '+e.message+'. Your text is still in the box. Refresh if this repeats.')}
+ busy=false;document.title='Nyn admin';draw();return ok}
+const options=(skip=[])=>Object.entries(YEARS).flatMap(([y,n])=>[[y,n],...tree(y).slice(1).map(id=>[id,n+' / '+trail(id).map(f=>f.name).join(' / ')])]).filter(o=>!skip.includes(o[0])).map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join('');
+function draw(){
+ const y=yearOf(cur),f=folder(cur);
+ $('#years').innerHTML=Object.entries(YEARS).map(([k,v])=>`<button data-go="${k}" class="${k===y?'on':''}">${v}</button>`).join('');
+ $('#crumbs').innerHTML=`<button data-go="${y}">${YEARS[y]}</button>`+trail(cur).map(x=>`/ <button data-go="${x.id}">${esc(x.name)}</button>`).join('');
+ $('#folders').innerHTML=kids(cur).map(x=>`<button class="folder" style="--c:${esc(x.color)}" data-go="${x.id}">📁 ${esc(x.name)}</button>`).join('');
+ $('#fedit').hidden=!f;
+ if(f){$('#fname').value=f.name;$('#flabel').value=f.label||'';$('#fcolor').value=f.color;$('#ftrend').checked=!!f.trend;$('#fmove').innerHTML=options(tree(cur));$('#fmove').value=f.p}
+ const keep=editing?$('#qf').value:cur;$('#qf').innerHTML=options();$('#qf').value=keep;
+ $('#list').innerHTML=sorted(D.items.filter(i=>i.f===cur)).map(i=>`<article><h3>${esc(i.q)}</h3><div class="meta">Added ${when(i.created)}${i.edited?', edited '+when(i.edited):''}</div><div class="row"><button data-edit="${i.id}">Edit / move</button><button data-del="${i.id}">Delete</button></div></article>`).join('')}
+function reset(){editing=null;range=null;$('#q').value='';$('#a').innerHTML='';$('#super').checked=$('#less').checked=false;$('#pic').hidden=true;$('#formtitle').textContent='Add question';$('#qf').value=cur}
+document.addEventListener('click',e=>{const d=(e.target.closest('button')||{}).dataset||{};
+ if(d.go){cur=d.go;if(!editing)$('#qf').value=cur;draw()}
+ if(d.edit){const i=D.items.find(x=>x.id===d.edit);editing=i.id;range=null;$('#q').value=i.q;$('#a').innerHTML=clean(i.a);$('#less').checked=i.less;$('#super').checked=i.sup;$('#pic').hidden=!i.sup;$('#qf').value=i.f;$('#formtitle').textContent='Edit question';$('#q').scrollIntoView()}
+ if(d.del&&confirm('Delete this question?'))commit(()=>D.items=D.items.filter(i=>i.id!==d.del));
+ if(d.c){$('#a').focus();document.execCommand(d.c)}});
+$('#tools').onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()};
+document.onselectionchange=()=>{const s=getSelection();if(s.rangeCount&&$('#a').contains(s.anchorNode))range=s.getRangeAt(0).cloneRange()};
+function restore(){$('#a').focus();if(range){const s=getSelection();s.removeAllRanges();s.addRange(range)}}
+$('#size').onchange=e=>{restore();document.execCommand('fontSize',false,e.target.value)};
+$('#super').onchange=e=>$('#pic').hidden=!e.target.checked;
+$('#a').onclick=e=>{if(e.target.tagName==='IMG'){const w={'':'60%','60%':'35%'};e.target.style.width=w[e.target.style.width]||''}};
+$('#file').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+ try{const bm=await createImageBitmap(file),k=Math.min(1,1100/bm.width),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);
+  const name=`img/${uid()}.jpg`,r=await api('/contents/'+name,{method:'PUT',body:JSON.stringify({message:'add picture',content:c.toDataURL('image/jpeg',.8).split(',')[1]})});
+  if(!r.ok)throw 0;const url=(await r.json()).content.download_url;
+  restore();document.execCommand('insertHTML',false,`<img src="${url}">`)}
+ catch(err){alert('Picture upload failed')}e.target.value=''};
+$('#save').onclick=async()=>{const q=$('#q').value.trim(),a=clean($('#a').innerHTML);if(!q||!$('#a').textContent.trim()&&!a.includes('<img'))return alert('Write both question and answer.');
+ const v={q,a,f:$('#qf').value,less:$('#less').checked,sup:$('#super').checked};
+ if(await commit(()=>{const i=D.items.find(x=>x.id===editing);if(i)Object.assign(i,v,{edited:Date.now()});else D.items.push({id:uid(),created:Date.now(),...v})})){reset()}};
+$('#cancel').onclick=reset;
+$('#addbulk').onclick=async()=>{const list=('\n'+$('#bulk').value).split(/\n[ \t]*\/\//).slice(1).map(block=>{const [q,...a]=block.split('\n');return{q:q.trim(),a:esc(a.join('\n').trim()).replace(/&#10;|\n/g,'<br>')}}).filter(x=>x.q&&x.a);
+ if(!list.length)return alert('Start each question line with //');
+ if(confirm(`Add ${list.length} questions?`)&&await commit(()=>list.forEach(x=>D.items.push({id:uid(),f:cur,created:Date.now(),less:false,...x}))))$('#bulk').value=''};
+$('#newf').onclick=()=>{const name=(prompt('Folder name')||'').trim();if(name)commit(()=>D.folders.push({id:uid(),p:cur,name,color:'#4f46e5'}))};
+$('#fsave').onclick=()=>commit(()=>Object.assign(folder(cur),{name:$('#fname').value.trim()||folder(cur).name,label:$('#flabel').value.trim(),color:$('#fcolor').value,trend:$('#ftrend').checked,p:$('#fmove').value}));
+$('#fdel').onclick=async()=>{if(!confirm('Delete this folder and everything inside?'))return;const t=tree(cur),parent=folder(cur).p;
+ if(await commit(()=>{D.folders=D.folders.filter(f=>!t.includes(f.id));D.items=D.items.filter(i=>!t.includes(i.f))})){cur=parent;reset();draw()}};
+async function start(){try{await load();localStorage.nynCfg=JSON.stringify(cfg);$('#login').hidden=true;$('#admin').hidden=false;draw()}catch(e){alert(e.message)}}
+$('#connect').onclick=()=>{cfg={owner:$('#owner').value.trim(),repo:$('#repo').value.trim(),token:$('#token').value.trim()};start()};
+$('#logout').onclick=()=>{localStorage.removeItem('nynCfg');location.reload()};
+if(cfg.token)start();
+</script></html>

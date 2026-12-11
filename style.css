@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;700&display=swap');
+:root{--bg:#eef1f8;--card:#fff;--ink:#151b3a;--mute:#656d8c;--line:#d9deed;--acc:#4338ca;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10142a;--card:#1a2040;--ink:#eceefa;--mute:#9aa1c2;--line:#2d355e;--acc:#8b83ff;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Hind Siliguri',system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:12px 14px 60px}h1{font-size:1.4rem;margin:8px 0}a{color:var(--acc);text-decoration:none}
+nav,.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+button,.tab,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+input:not([type=checkbox],[type=color]),textarea,select{width:100%}
+.on,.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.trend{display:block;background:linear-gradient(120deg,#312e81,#6d28d9);color:#fff;border-radius:20px;padding:26px 20px;margin:10px 0;font-size:1.7rem;font-weight:700}
+.trend small{display:block;font-size:.9rem;font-weight:400;opacity:.8}
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:12px 0}
+.folder{background:var(--card);color:var(--ink);border-radius:6px 14px 14px;border-top:7px solid var(--c);padding:12px;font-weight:500;overflow-wrap:anywhere}
+.label{display:inline-block;font-size:.75rem;border:1px solid var(--c);border-radius:20px;padding:0 8px;margin-left:4px}
+article,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+article{content-visibility:auto;contain-intrinsic-size:auto 180px}
+article h3{margin:0 0 6px;font-size:1.1rem}.ans{overflow-wrap:anywhere}.ans img{max-width:100%;height:auto;border-radius:8px}
+.less{max-height:5em;overflow:hidden}.meta{font-size:.78rem;color:var(--mute)}
+.ed{min-height:140px;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
+progress{width:100%}[hidden]{display:none!important}
+@media print{:root{--bg:#fff;--card:#fff;--ink:#000;--mute:#444}nav,.row,button,.folders,.trend{display:none!important}article{content-visibility:visible;break-inside:avoid-page}.less{max-height:none}}
