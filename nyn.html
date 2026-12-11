@@ -69,12 +69,14 @@ const types=()=>D.types||TYPES;
 const typeOptions=v=>'<option value="">No type</option>'+types().map(t=>`<option ${t===v?'selected':''}>${esc(t)}</option>`).join('');
 $('#addtype').onclick=async()=>{const t=$('#newtype').value.trim();if(t&&!types().includes(t)&&await commit(()=>D.types=[...types(),t]))$('#newtype').value=''};
 $('#list').onchange=e=>{const id=e.target.dataset.set;if(id)commit(()=>D.items.find(i=>i.id===id).type=e.target.value)};
+function back(id){tab('prev');requestAnimationFrame(()=>{const b=document.querySelector(`[data-edit="${id}"]`);if(b)b.closest('article').scrollIntoView({block:'center'});else scrollTo(0,lastY)})}
+let lastY=0;
 function reset(){$('#type').value='';editing=null;range=null;$('#q').value='';$('#a').innerHTML='';$('#preview').innerHTML='';$('#super').checked=$('#less').checked=false;$('#pic').hidden=true;$('#formtitle').textContent='Add question';$('#qf').value=cur}
 document.addEventListener('click',e=>{const d=(e.target.closest('button')||{}).dataset||{};
  if(d.tab)tab(d.tab);
  if(d.deltype){const t=types()[d.deltype];if(confirm(`Delete type "${t}"? Its questions will have no type.`))commit(()=>{D.types=types().filter(x=>x!==t);D.items.forEach(i=>{if(i.type===t)i.type=''})})}
  if(d.go){cur=d.go;if(!editing)$('#qf').value=cur;draw()}
- if(d.edit){const i=D.items.find(x=>x.id===d.edit);editing=i.id;tab('add');$('#type').value=i.type||'';range=null;$('#q').value=i.q;$('#a').innerHTML=clean(i.a);preview();$('#less').checked=i.less;$('#super').checked=i.sup;$('#pic').hidden=!i.sup;$('#qf').value=i.f;$('#formtitle').textContent='Edit question';$('#q').scrollIntoView()}
+ if(d.edit){const i=D.items.find(x=>x.id===d.edit);lastY=scrollY;editing=i.id;tab('add');$('#type').value=i.type||'';range=null;$('#q').value=i.q;$('#a').innerHTML=clean(i.a);preview();$('#less').checked=i.less;$('#super').checked=i.sup;$('#pic').hidden=!i.sup;$('#qf').value=i.f;$('#formtitle').textContent='Edit question';$('#q').scrollIntoView()}
  if(d.del&&confirm('Delete this question?'))commit(()=>D.items=D.items.filter(i=>i.id!==d.del));
  if(d.c){$('#a').focus();document.execCommand(d.c)}});
 $('#tools').onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()};
@@ -91,9 +93,9 @@ $('#file').onchange=async e=>{const file=e.target.files[0];if(!file)return;
   restore();document.execCommand('insertHTML',false,`<img src="${url}">`)}
  catch(err){alert('Picture upload failed')}e.target.value=''};
 $('#save').onclick=async()=>{const q=$('#q').value.trim(),a=clean($('#a').innerHTML);if(!q||!$('#a').textContent.trim()&&!a.includes('<img'))return alert('Write both question and answer.');
- const v={q,a,type:$('#type').value,f:$('#qf').value,less:$('#less').checked,sup:$('#super').checked};
- if(await commit(()=>{const i=D.items.find(x=>x.id===editing);if(i)Object.assign(i,v,{edited:Date.now()});else D.items.push({id:uid(),created:Date.now(),...v})})){reset()}};
-$('#cancel').onclick=reset;
+ const was=editing,v={q,a,type:$('#type').value,f:$('#qf').value,less:$('#less').checked,sup:$('#super').checked};
+ if(await commit(()=>{const i=D.items.find(x=>x.id===editing);if(i)Object.assign(i,v,{edited:Date.now()});else D.items.push({id:uid(),created:Date.now(),...v})})){reset();if(was)back(was)}};
+$('#cancel').onclick=()=>{const was=editing;reset();if(was)back(was)};
 $('#addbulk').onclick=async()=>{const list=('\n'+$('#bulk').value).split(/\n[ \t]*\/\//).slice(1).map(block=>{const [q,...a]=block.split('\n');return{q:q.trim(),a:esc(a.join('\n').trim()).replace(/&#10;|\n/g,'<br>')}}).filter(x=>x.q&&x.a);
  if(!list.length)return alert('Start each question line with //');
  if(confirm(`Add ${list.length} questions?`)&&await commit(()=>list.forEach(x=>D.items.push({id:uid(),f:cur,created:Date.now(),less:false,type:$('#btype').value,...x}))))$('#bulk').value=''};
