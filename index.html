@@ -1,13 +1,13 @@
 <!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Psychysics</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"><link rel="stylesheet" href="style.css?v=4">
-<main><h1><a class="brand" href="#y1"><i>⚛</i><span id="title">Physics notes</span></a></h1><input id="search" type="search" placeholder="খুঁজুন…"><div id="app">Loading…</div></main>
+<main><h1><a class="brand" href="#y1"><i>⚛</i><span id="title">Psychysics</span></a></h1><input id="search" type="search" placeholder="খুঁজুন…"><div id="app">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script><script src="common.js?v=4"></script>
 <script>
 let view='list';try{view=localStorage.view||'list'}catch(e){}
 const path=i=>[YEARS[yearOf(i.f)],...trail(i.f).map(f=>f.name)];
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 function card(i,full){const p=path(i);return `<article ${full?'':`data-id="${i.id}"`}><h3>${esc(i.q)}</h3><div class="ans ${i.less&&!full?'less':''}">${rich(i.a,full)}</div>${i.less&&!full?'<a>See more</a>':''}
-<div class="meta"><span class="chip">${esc(i.type||'Normal')}</span> ${full?`<br>Added: ${when(i.created)}${i.edited?'<br>Edited: '+when(i.edited):''}<br>📁 ${esc(p.join(' / '))}`:`${day(i.created)} · 📁 ${p.length>1?'…/':''}${esc(p.at(-1))}`}</div></article>`}
+<div class="meta">${i.type?`<span class="chip">${esc(i.type)}</span>`:''} ${full?`<br>Added: ${when(i.created)}${i.edited?'<br>Edited: '+when(i.edited):''}<br>📁 ${esc(p.join(' / '))}`:`${day(i.created)} · 📁 ${p.length>1?'…/':''}${esc(p.at(-1))}`}</div></article>`}
 const folderCard=f=>`<a class="folder" href="#f/${f.id}">📁 ${esc(f.name)}${f.label?`<span class="label">${esc(f.label)}</span>`:''}</a>`;
 function render(){
  const [type='y1',id,mode]=location.hash.slice(1).split('/');
@@ -36,5 +36,5 @@ $('#search').oninput=e=>{const t=e.target.value.trim().toLowerCase();document.qu
 async function get(){const owner=location.hostname.split('.')[0],repo=location.pathname.split('/').filter(Boolean).find(x=>!x.includes('.'))||owner+'.github.io';
  try{const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/data.json`,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return await r.json()}catch(e){}
  const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(r.status===404)return D;if(!r.ok)throw 0;return r.json()}
-get().then(d=>{D=d;if(d.title)document.title=$('#title').textContent=d.title;render();onhashchange=render}).catch(()=>$('#app').textContent='Could not load. Check your internet and refresh.');
+get().then(d=>{D=d;if(d.title&&d.title!=='Physics notes')document.title=$('#title').textContent=d.title;render();onhashchange=render}).catch(()=>$('#app').textContent='Could not load. Check your internet and refresh.');
 </script></html>
