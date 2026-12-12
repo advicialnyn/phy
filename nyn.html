@@ -3,13 +3,13 @@
 <style>#list.full .less{max-height:none}</style><main><h1>Nyn admin</h1>
 <form class="panel" id="login"><input name="username" id="user" autocomplete="username" placeholder="username/repository" required><input name="password" type="password" id="token" autocomplete="current-password" placeholder="Fine-grained token" required><div class="row"><button class="main" id="connect">Log in</button></div></form>
 <div id="admin" hidden>
-<div class="panel"><div id="usage"></div><progress id="bar" max="100"></progress><button id="logout">Forget token</button></div>
+<div class="panel"><div id="usage"></div><progress id="bar" max="100"></progress><button id="clean">Clean unused pictures</button> <button id="logout">Forget token</button></div>
 <div class="panel">Website name<input id="stitle"><button id="tsave">Save name</button></div>
 <nav id="years"></nav><div class="row" id="crumbs"></div><div class="folders" id="folders"></div>
 <button id="newf">+ New folder here</button>
 <div class="panel" id="fedit" hidden><b>This folder</b><input id="fname"><input id="flabel" placeholder="Label"><label><input type="checkbox" id="ftrend"> Trending</label><input id="fwhy" placeholder="Trending for what?">Move into<select id="fmove"></select><div class="row"><button class="main" id="fsave">Save folder</button><button id="fdel">Delete folder</button></div></div>
 <div class="panel"><b>Question types</b><div class="row" id="types"></div><input id="newtype" placeholder="New type name"><button id="addtype">Add type</button></div>
-<nav><button data-tab="add" class="on">Add new</button><button data-tab="prev">Previous</button></nav>
+<nav><button data-tab="add" class="on">Add new</button><button data-tab="prev">Previous</button><button data-tab="bin">Recycle bin</button></nav>
 <div id="tabAdd"><div class="panel"><b id="formtitle">Add question</b><input id="q" placeholder="Question">Type<select id="type"></select>
 <div class="row" id="tools"><button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="underline"><u>U</u></button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-c="justifyFull">Justify</button><select id="size"><option value="3">Normal</option><option value="2">Small</option><option value="5">Large</option><option value="6">Huge</option></select></div>
 <div class="row" id="eq"></div><div class="ed ans" id="a" contenteditable></div><div class="meta">Preview</div><div class="ans" id="preview"></div>
@@ -18,7 +18,7 @@
 <label><input type="checkbox" id="less"> Show less to viewers</label>
 Folder<select id="qf"></select><div class="row"><button class="main" id="save">Save question</button><button id="cancel">Clear</button></div></div>
 <div class="panel"><b>Bulk add (into the open folder)</b>Type for these<select id="btype"></select><textarea id="bulk" rows="8" placeholder="// question 1&#10;answer&#10;// question 2&#10;answer"></textarea><button class="main" id="addbulk">Add all</button></div>
-</div><div id="list" hidden></div></div></main>
+</div><div id="list" hidden></div><div id="bin" hidden></div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script><script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script><script src="common.js?v=4"></script>
 <script>
 let cfg={},sha=null,cur='y1',editing=null,busy=false,range=null;
@@ -46,7 +46,7 @@ async function commit(change){
  catch(e){D=JSON.parse(backup);alert('Not saved: '+e.message+'. Your text is still in the box. Refresh if this repeats.')}
  busy=false;document.title='Nyn admin';draw();return ok}
 const options=(skip=[])=>Object.entries(YEARS).flatMap(([y,n])=>[[y,n],...tree(y).slice(1).map(id=>[id,n+' / '+trail(id).map(f=>f.name).join(' / ')])]).filter(o=>!skip.includes(o[0])).map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join('');
-function draw(){
+function draw(){if(!$('#bin').hidden)drawBin();
  const y=yearOf(cur),f=folder(cur);
  $('#years').innerHTML=Object.entries(YEARS).map(([k,v])=>`<button data-go="${k}" class="${k===y?'on':''}">${v}</button>`).join('');
  $('#crumbs').innerHTML=`<button data-go="${y}">${YEARS[y]}</button>`+trail(cur).map(x=>`/ <button data-go="${x.id}">${esc(x.name)}</button>`).join('');
@@ -58,7 +58,7 @@ function draw(){
  $('#types').innerHTML=types().map((t,n)=>`<button data-deltype="${n}">${esc(t)} ✕</button>`).join('');
  $('#stitle').value=D.title&&D.title!=='Physics notes'?D.title:'Psychysics';
  $('#list').innerHTML=`<button id="fullbtn" style="position:sticky;top:8px;z-index:2">Show full answers: ${$('#list').classList.contains('full')?'On':'Off'}</button>`+sorted(D.items.filter(i=>tree(cur).includes(i.f))).map((i,n)=>`<article><h3><span class="chip">${String(n+1).padStart(2,'0')}</span> ${esc(i.q)}</h3><div class="ans less">${clean(i.a)}</div><div class="meta"><select data-set="${i.id}" aria-label="Type">${typeOptions(i.type)}</select> Added ${when(i.created)}${i.edited?', edited '+when(i.edited):''}</div><div class="row"><button data-edit="${i.id}">Edit / move</button><button data-del="${i.id}">Delete</button></div></article>`).join('')}
-function tab(n){if(n==='prev')math($('#list'));$('#tabAdd').hidden=n!=='add';$('#list').hidden=n!=='prev';document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab===n?'on':'')}
+function tab(n){$('#bin').hidden=n!=='bin';if(n==='bin')drawBin();if(n==='prev')math($('#list'));$('#tabAdd').hidden=n!=='add';$('#list').hidden=n!=='prev';document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab===n?'on':'')}
 const EQ={'Equation':'$$  $$','Fraction':'\\frac{a}{b}','Root':'\\sqrt{x}','Power':'^{2}','Sub':'_{1}','Integral':'\\int_{a}^{b}','Sum':'\\sum_{i=1}^{n}','Vector':'\\vec{E}','π':'\\pi','λ':'\\lambda','θ':'\\theta','ε₀':'\\epsilon_0'};
 $('#eq').innerHTML=Object.keys(EQ).map(k=>`<button data-eq="${k}">${k}</button>`).join('');
 const preview=()=>{$('#preview').innerHTML=rich($('#a').innerHTML);math($('#preview'))};
@@ -66,6 +66,18 @@ $('#eq').onmousedown=e=>e.preventDefault();
 $('#eq').onclick=e=>{const k=e.target.dataset.eq;if(k){restore();document.execCommand('insertText',false,EQ[k]);preview()}};
 $('#a').oninput=preview;
 const types=()=>D.types||TYPES;
+const binItems=b=>b.k==='f'?b.items:[b.item];
+const usedSet=()=>new Set([...D.items,...(D.bin||[]).flatMap(binItems)].flatMap(i=>imgs(i.a)));
+const DAY=864e5,daysLeft=b=>Math.max(0,Math.ceil(7-(Date.now()-b.at)/DAY));
+function drawBin(){$('#bin').innerHTML=(D.bin||[]).slice().reverse().map(b=>`<article><h3>${b.k==='f'?'📁 '+esc(b.name):esc(b.item.q)}</h3><div class="meta">${b.k==='f'?b.items.length+' questions · ':''}Deleted ${when(b.at)} · ${daysLeft(b)} days left</div><div class="row"><button data-restore="${b.id}">Restore</button><button data-forever="${b.id}">Delete forever</button></div></article>`).join('')||'<p>Recycle bin is empty.</p>'}
+async function purge(){const old=(D.bin||[]).filter(b=>Date.now()-b.at>7*DAY),ids=old.map(b=>b.id);if(!old.length)return;const g=old.flatMap(b=>binItems(b).flatMap(i=>imgs(i.a)));
+ if(await commit(()=>D.bin=D.bin.filter(b=>!ids.includes(b.id))))sweep(g)}
+const imgs=h=>[...String(h||'').matchAll(/img\/[\w-]+\.jpg/g)].map(m=>m[0]);
+async function rmFile(p){const r=await api('/contents/'+p);if(!r.ok)return;await api('/contents/'+p,{method:'DELETE',body:JSON.stringify({message:'remove picture',sha:(await r.json()).sha})})}
+async function sweep(list){const used=usedSet();for(const p of new Set(list))if(!used.has(p))await rmFile(p)}
+$('#clean').onclick=async()=>{if(!confirm('Delete every picture no saved question uses? Save any question you are writing first.'))return;
+ const r=await api('/contents/img');if(!r.ok)return alert('No pictures found.');const j=await r.json(),all=(j.entries||j).map(f=>'img/'+f.name);
+ const used=usedSet(),n=all.filter(p=>!used.has(p));await sweep(n);alert(n.length+' pictures deleted');usage()};
 document.addEventListener('click',e=>{if(e.target.id==='fullbtn')e.target.textContent='Show full answers: '+($('#list').classList.toggle('full')?'On':'Off')});
 const typeOptions=v=>'<option value="">No type</option>'+types().map(t=>`<option ${t===v?'selected':''}>${esc(t)}</option>`).join('');
 $('#addtype').onclick=async()=>{const t=$('#newtype').value.trim();if(t&&!types().includes(t)&&await commit(()=>D.types=[...types(),t]))$('#newtype').value=''};
@@ -75,10 +87,14 @@ let lastY=0;
 function reset(){$('#type').value='';editing=null;range=null;$('#q').value='';$('#a').innerHTML='';$('#preview').innerHTML='';$('#super').checked=$('#less').checked=false;$('#pic').hidden=true;$('#formtitle').textContent='Add question';$('#qf').value=cur}
 document.addEventListener('click',e=>{const d=(e.target.closest('button')||{}).dataset||{};
  if(d.tab)tab(d.tab);
+ if(d.restore)commit(()=>{const b=D.bin.find(x=>x.id===d.restore);D.bin=D.bin.filter(x=>x!==b);
+  if(b.k==='f'){const root=b.folders.find(f=>f.id===b.root);if(!folder(root.p)&&!YEARS[root.p])root.p='y1';D.folders.push(...b.folders);D.items.push(...b.items)}
+  else{if(!folder(b.item.f)&&!YEARS[b.item.f])b.item.f='y1';D.items.push(b.item)}});
+ if(d.forever&&confirm('Delete forever? This cannot be undone.')){const b=D.bin.find(x=>x.id===d.forever),g=binItems(b).flatMap(i=>imgs(i.a));commit(()=>D.bin=D.bin.filter(x=>x.id!==d.forever)).then(ok=>ok&&sweep(g))}
  if(d.deltype){const t=types()[d.deltype];if(confirm(`Delete type "${t}"? Its questions will have no type.`))commit(()=>{D.types=types().filter(x=>x!==t);D.items.forEach(i=>{if(i.type===t)i.type=''})})}
  if(d.go){cur=d.go;if(!editing)$('#qf').value=cur;draw()}
  if(d.edit){const i=D.items.find(x=>x.id===d.edit);lastY=scrollY;editing=i.id;tab('add');$('#type').value=i.type||'';range=null;$('#q').value=i.q;$('#a').innerHTML=clean(i.a);preview();$('#less').checked=i.less;$('#super').checked=i.sup;$('#pic').hidden=!i.sup;$('#qf').value=i.f;$('#formtitle').textContent='Edit question';$('#q').scrollIntoView()}
- if(d.del&&confirm('Delete this question?'))commit(()=>D.items=D.items.filter(i=>i.id!==d.del));
+ if(d.del&&confirm('Move this question to the recycle bin? It is kept for 7 days.'))commit(()=>{const i=D.items.find(x=>x.id===d.del);D.items=D.items.filter(x=>x!==i);(D.bin=D.bin||[]).push({id:uid(),k:'i',at:Date.now(),item:i})})
  if(d.c){$('#a').focus();document.execCommand(d.c)}});
 $('#tools').onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()};
 document.onselectionchange=()=>{const s=getSelection();if(s.rangeCount&&$('#a').contains(s.anchorNode))range=s.getRangeAt(0).cloneRange()};
@@ -94,18 +110,18 @@ $('#file').onchange=async e=>{const file=e.target.files[0];if(!file)return;
   restore();document.execCommand('insertHTML',false,`<img src="${url}">`)}
  catch(err){alert('Picture upload failed')}e.target.value=''};
 $('#save').onclick=async()=>{const q=$('#q').value.trim(),a=clean($('#a').innerHTML);if(!q||!$('#a').textContent.trim()&&!a.includes('<img'))return alert('Write both question and answer.');
- const was=editing,v={q,a,type:$('#type').value,f:$('#qf').value,less:$('#less').checked,sup:$('#super').checked};
- if(await commit(()=>{const i=D.items.find(x=>x.id===editing);if(i)Object.assign(i,v,{edited:Date.now()});else D.items.push({id:uid(),created:Date.now(),...v})})){reset();if(was)back(was)}};
+ const was=editing,old=was?imgs(D.items.find(x=>x.id===was).a):[],v={q,a,type:$('#type').value,f:$('#qf').value,less:$('#less').checked,sup:$('#super').checked};
+ if(await commit(()=>{const i=D.items.find(x=>x.id===editing);if(i)Object.assign(i,v,{edited:Date.now()});else D.items.push({id:uid(),created:Date.now(),...v})})){reset();sweep(old);if(was)back(was)}};
 $('#cancel').onclick=()=>{const was=editing;reset();if(was)back(was)};
 $('#addbulk').onclick=async()=>{const list=('\n'+$('#bulk').value).split(/\n[ \t]*\/\//).slice(1).map(block=>{const [q,...a]=block.split('\n');return{q:q.trim(),a:esc(a.join('\n').trim()).replace(/&#10;|\n/g,'<br>')}}).filter(x=>x.q&&x.a);
  if(!list.length)return alert('Start each question line with //');
  if(confirm(`Add ${list.length} questions?`)&&await commit(()=>list.forEach(x=>D.items.push({id:uid(),f:cur,created:Date.now(),less:false,type:$('#btype').value,...x}))))$('#bulk').value=''};
 $('#newf').onclick=()=>{const name=(prompt('Folder name')||'').trim();if(name)commit(()=>D.folders.push({id:uid(),p:cur,name}))};
 $('#fsave').onclick=()=>commit(()=>Object.assign(folder(cur),{name:$('#fname').value.trim()||folder(cur).name,label:$('#flabel').value.trim(),why:$('#fwhy').value.trim(),trend:$('#ftrend').checked,p:$('#fmove').value}));
-$('#fdel').onclick=async()=>{if(!confirm('Delete this folder and everything inside?'))return;const t=tree(cur),parent=folder(cur).p;
- if(await commit(()=>{D.folders=D.folders.filter(f=>!t.includes(f.id));D.items=D.items.filter(i=>!t.includes(i.f))})){cur=parent;reset();draw()}};
+$('#fdel').onclick=async()=>{if(!confirm('Move this folder and everything inside to the recycle bin? It is kept for 7 days.'))return;const t=tree(cur),parent=folder(cur).p,root=cur;
+ if(await commit(()=>{(D.bin=D.bin||[]).push({id:uid(),k:'f',at:Date.now(),name:folder(root).name,root,folders:D.folders.filter(f=>t.includes(f.id)),items:D.items.filter(i=>t.includes(i.f))});D.folders=D.folders.filter(f=>!t.includes(f.id));D.items=D.items.filter(i=>!t.includes(i.f))})){cur=parent;reset();draw()}};
 async function start(){$('#connect').textContent='Logging in…';
- try{await load();localStorage.nynCfg=JSON.stringify(cfg);$('#login').hidden=true;$('#admin').hidden=false;draw();usage()}catch(e){alert(e.message)}$('#connect').textContent='Log in'}
+ try{await load();localStorage.nynCfg=JSON.stringify(cfg);$('#login').hidden=true;$('#admin').hidden=false;draw();usage();purge()}catch(e){alert(e.message)}$('#connect').textContent='Log in'}
 $('#login').onsubmit=e=>{e.preventDefault();const [owner,repo]=$('#user').value.trim().split('/');if(!repo)return alert('Type it as username/repository');
  cfg={owner,repo,token:$('#token').value.trim()};if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential(e.target)).catch(()=>{});start()};
 $('#tsave').onclick=()=>commit(()=>D.title=$('#stitle').value.trim()||'Psychysics');
