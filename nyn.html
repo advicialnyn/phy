@@ -36,15 +36,23 @@ async function load(){
  else D=await(await api('/contents/data.json',{},'application/vnd.github.raw+json')).json()}
 async function usage(){const r=await api('');if(!r.ok)return;const kb=(await r.json()).size,p=kb/1048576*100;
  $('#usage').textContent=`Repo storage: ${(kb/1024).toFixed(2)} MB of 1 GB (${p.toFixed(2)}%)`;$('#bar').value=p}
+let saveTimer=null,savePromise=null;
 async function commit(change){
- if(busy)return alert('Still saving, wait a moment.');busy=true;
- const backup=JSON.stringify(D);let ok=false;
- try{change();document.title='Saving…';
-  const r=await api('/contents/data.json',{method:'PUT',body:JSON.stringify({message:'update notes',content:b64(new TextEncoder().encode(JSON.stringify(D))),...(sha&&{sha})})});
-  if(!r.ok)throw Error((await r.json()).message);
-  sha=(await r.json()).content.sha;ok=true}
- catch(e){D=JSON.parse(backup);alert('Not saved: '+e.message+'. Your text is still in the box. Refresh if this repeats.')}
- busy=false;document.title='Nyn admin';draw();return ok}
+ change();draw();
+ return new Promise(resolve=>{
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+   if(savePromise)await savePromise;
+   savePromise=(async()=>{
+    document.title='Saving…';
+    try{
+     const r=await api('/contents/data.json',{method:'PUT',body:JSON.stringify({message:'update notes',content:b64(new TextEncoder().encode(JSON.stringify(D))),...(sha&&{sha})})});
+     if(!r.ok)throw Error((await r.json()).message);
+     sha=(await r.json()).content.sha;resolve(true)}
+    catch(e){alert('Not saved: '+e.message+'. Refresh and try again.');resolve(false)}
+    document.title='Nyn admin'})();
+  },800);
+ })}
 const options=(skip=[])=>Object.entries(YEARS).flatMap(([y,n])=>[[y,n],...tree(y).slice(1).map(id=>[id,n+' / '+trail(id).map(f=>f.name).join(' / ')])]).filter(o=>!skip.includes(o[0])).map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join('');
 function draw(){if(!$('#bin').hidden)drawBin();
  const y=yearOf(cur),f=folder(cur);
